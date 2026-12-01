@@ -1,0 +1,18 @@
+# Python & virtual environments
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# PyInstaller build artifacts & generated spec
+build/
+dist/
+*.spec
+
+# Bundled static FFmpeg binaries & runtime outputs
+bin/
+outputs/
+
+# macOS / Windows OS files
+.DS_Store
+Thumbs.db
