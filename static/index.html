@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Video Transcoder Studio — 本地视频转码工具</title>
+  <title>Video Transcoder Studio — 本地视频/音频转码与封装工具</title>
   <link rel="stylesheet" href="./styles.css" />
 </head>
 <body>
@@ -12,7 +12,7 @@
       <div class="brand-icon">▶</div>
       <div>
         <h1>Video Transcoder Studio</h1>
-        <p class="subtitle">跨平台 FFmpeg 桌面视频转码 · 支持 macOS VideoToolbox &amp; Windows NVENC / QSV / AMF</p>
+        <p class="subtitle">跨平台 FFmpeg 桌面影音工具 · 视频转码 / 2-pass 控码 / 独立音频压制 / MP4·MKV 封装</p>
       </div>
     </div>
     <div class="topbar-controls">
@@ -34,241 +34,585 @@
     </div>
   </header>
 
+  <!-- Top-level Workspace Mode Switcher -->
+  <nav class="mode-nav" aria-label="工作区模式切换">
+    <div class="mode-nav-inner">
+      <button class="mode-btn active" data-mode="video" type="button">
+        <span class="mode-icon">🎬</span>
+        <span>视频转码</span>
+        <small>CRF · 1-pass / 2-pass · 无损音频</small>
+      </button>
+      <button class="mode-btn" data-mode="audio" type="button">
+        <span class="mode-icon">🎵</span>
+        <span>音频压制</span>
+        <small>MP3 / AAC / Opus / FLAC / ALAC / WAV</small>
+      </button>
+      <button class="mode-btn" data-mode="mux" type="button">
+        <span class="mode-icon">📦</span>
+        <span>视频封装</span>
+        <small>视频 + 音频 + 字幕 → MP4 / MKV</small>
+      </button>
+    </div>
+  </nav>
+
   <main class="container">
-    <div class="workspace-grid">
-      <!-- Left: Input Sources & Media Inspector -->
-      <section class="card source-panel">
-        <div class="card-header">
-          <h2>1. 输入源（单文件 / 批量目录）</h2>
-          <div class="btn-group">
-            <button id="btnPickLocalFile" class="btn btn-secondary btn-sm" type="button">选择视频文件</button>
-            <button id="btnPickBatchDir" class="btn btn-secondary btn-sm" type="button">扫描目录批量导入</button>
-          </div>
-        </div>
-
-        <!-- 原生文件选择区域（已移除 <input type="file">，全部通过 pywebview 原生对话框获取真实绝对路径） -->
-        <div class="picker-zone">
-          <div class="drop-icon">🎬</div>
-          <p class="drop-title">通过系统原生文件对话框直读磁盘，零拷贝、支持超大视频与多选</p>
-          <div class="picker-actions">
-            <button id="btnPickVideosMain" class="btn btn-primary btn-sm" type="button">选择本地视频（可多选）</button>
-            <button id="btnPickBatchDirMain" class="btn btn-secondary btn-sm" type="button">选择目录批量扫描</button>
-          </div>
-          <label class="recursive-opt">
-            <input id="chkRecursiveScan" type="checkbox" checked />
-            <span>扫描目录时递归包含子文件夹（输出自动保留目录结构）</span>
-          </label>
-        </div>
-
-        <div class="selected-header">
-          <span>待转码列表 (<strong id="selectedCount">0</strong>)</span>
-          <button id="btnClearSelected" class="link-btn danger" type="button">清空列表</button>
-        </div>
-        <ul id="selectedFileList" class="file-list">
-          <li class="empty-hint">尚未添加视频文件</li>
-        </ul>
-
-        <!-- Media Inspector -->
-        <div id="mediaInspector" class="inspector hidden">
-          <div class="inspector-title">媒体信息预览</div>
-          <div id="mediaInspectorGrid" class="inspector-grid"></div>
-        </div>
-      </section>
-
-      <!-- Right: Transcode Options -->
-      <section class="card config-panel">
-        <div class="card-header">
-          <h2>2. 转码参数与预设</h2>
-          <span id="resolvedEncoderPill" class="pill">编码器: 自动</span>
-        </div>
-
-        <!-- Presets -->
-        <div class="section-label">快捷预设</div>
-        <div id="presetsGrid" class="presets-grid"></div>
-
-        <!-- Tabs -->
-        <div class="tabs">
-          <button class="tab active" data-tab="basic" type="button">基础与硬件加速</button>
-          <button class="tab" data-tab="advanced" type="button">进阶处理（裁剪 / 字幕 / 目标体积）</button>
-          <button class="tab" data-tab="hwinfo" type="button">硬件检测详情</button>
-        </div>
-
-        <!-- Tab 1: Basic & Hardware -->
-        <div id="tab-basic" class="tab-content active">
-          <div class="form-grid">
-            <label class="field">
-              <span>输出格式</span>
-              <select id="optFormat"></select>
-            </label>
-
-            <label class="field video-only-field">
-              <span>视频编码器</span>
-              <select id="optVideoCodec"></select>
-            </label>
-
-            <label class="field video-only-field">
-              <span>硬件加速方案</span>
-              <select id="optHwAccel">
-                <option value="auto">自动选择 (优先可用硬件)</option>
-                <option value="videotoolbox">macOS — Apple VideoToolbox</option>
-                <option value="nvenc">Windows — NVIDIA NVENC</option>
-                <option value="qsv">Windows — Intel QSV</option>
-                <option value="amf">Windows — AMD AMF</option>
-                <option value="cpu">CPU 软件编码 (通用)</option>
-              </select>
-            </label>
-
-            <label class="field video-gif-field">
-              <span>分辨率缩放</span>
-              <select id="optResolution"></select>
-            </label>
-
-            <label class="field video-gif-field">
-              <span>帧率 FPS (留空保持原帧率)</span>
-              <input id="optFps" type="number" min="1" max="120" step="1" placeholder="如 30 / 60" />
-            </label>
-
-            <label class="field video-only-field">
-              <span>编码速度预设</span>
-              <select id="optEncoderPreset">
-                <option value="ultrafast">ultrafast (最快)</option>
-                <option value="veryfast">veryfast</option>
-                <option value="fast">fast</option>
-                <option value="medium" selected>medium (均衡)</option>
-                <option value="slow">slow (高压缩)</option>
-              </select>
-            </label>
-          </div>
-
-          <div class="crf-row video-only-field">
-            <div class="crf-header">
-              <span>画质控制 (CRF / 质量等级) — 数值越小画质越高</span>
-              <strong id="crfValueLabel">22</strong>
-            </div>
-            <input id="optCrf" type="range" min="14" max="38" value="22" />
-            <div class="crf-scale">
-              <span>14 (极清/大体积)</span>
-              <span>22 (推荐均衡)</span>
-              <span>30 (高压缩)</span>
-              <span>38 (极小体积)</span>
+    <!-- ============================================================ -->
+    <!-- MODE 1: VIDEO TRANSCODE                                      -->
+    <!-- ============================================================ -->
+    <div id="view-video" class="workspace-view active">
+      <div class="workspace-grid">
+        <!-- Left: Input Sources & Media Inspector -->
+        <section class="card source-panel">
+          <div class="card-header">
+            <h2>1. 输入源（拖放 / 单文件 / 批量目录）</h2>
+            <div class="btn-group">
+              <button id="btnPickLocalFile" class="btn btn-secondary btn-sm" type="button">选择视频文件</button>
+              <button id="btnPickBatchDir" class="btn btn-secondary btn-sm" type="button">扫描目录批量导入</button>
             </div>
           </div>
 
-          <div class="form-grid audio-row">
-            <label class="field video-only-field">
-              <span>音频编码</span>
-              <select id="optAudioCodec"></select>
-            </label>
-
-            <label class="field audio-bitrate-field">
-              <span>音频码率</span>
-              <select id="optAudioBitrate">
-                <option value="96k">96 kbps</option>
-                <option value="128k">128 kbps</option>
-                <option value="160k">160 kbps</option>
-                <option value="192k" selected>192 kbps (推荐)</option>
-                <option value="256k">256 kbps</option>
-                <option value="320k">320 kbps (高音质)</option>
-              </select>
+          <div class="picker-zone drop-zone" data-drop-zone="video-input">
+            <div class="drop-icon">🎬</div>
+            <p class="drop-title">直接拖入视频文件或文件夹到此处，或通过系统原生对话框直读磁盘</p>
+            <div class="picker-actions">
+              <button id="btnPickVideosMain" class="btn btn-primary btn-sm" type="button">选择本地视频（可多选）</button>
+              <button id="btnPickBatchDirMain" class="btn btn-secondary btn-sm" type="button">选择目录批量扫描</button>
+            </div>
+            <label class="recursive-opt">
+              <input id="chkRecursiveScan" type="checkbox" checked />
+              <span>扫描/拖入目录时递归包含子文件夹（输出自动保留目录结构）</span>
             </label>
           </div>
-        </div>
 
-        <!-- Tab 2: Advanced -->
-        <div id="tab-advanced" class="tab-content">
-          <div class="adv-group">
-            <h3>时间裁剪 (Time Trim)</h3>
+          <div class="selected-header">
+            <span>待转码列表 (<strong id="selectedCount">0</strong>)</span>
+            <button id="btnClearSelected" class="link-btn danger" type="button">清空列表</button>
+          </div>
+          <ul id="selectedFileList" class="file-list">
+            <li class="empty-hint">尚未添加视频文件（支持直接拖拽文件或文件夹）</li>
+          </ul>
+
+          <!-- Media Inspector -->
+          <div id="mediaInspector" class="inspector hidden">
+            <div class="inspector-title">媒体信息预览</div>
+            <div id="mediaInspectorGrid" class="inspector-grid"></div>
+          </div>
+        </section>
+
+        <!-- Right: Transcode Options -->
+        <section class="card config-panel">
+          <div class="card-header">
+            <h2>2. 转码参数与预设</h2>
+            <span id="resolvedEncoderPill" class="pill">编码器: 自动</span>
+          </div>
+
+          <!-- Presets -->
+          <div class="section-label">快捷预设</div>
+          <div id="presetsGrid" class="presets-grid"></div>
+
+          <!-- Tabs -->
+          <div class="tabs">
+            <button class="tab active" data-tab="basic" type="button">基础、码率与硬件加速</button>
+            <button class="tab" data-tab="advanced" type="button">进阶处理（裁剪 / 字幕 / 目标体积）</button>
+            <button class="tab" data-tab="hwinfo" type="button">硬件检测详情</button>
+          </div>
+
+          <!-- Tab 1: Basic & Hardware -->
+          <div id="tab-basic" class="tab-content active">
             <div class="form-grid">
               <label class="field">
-                <span>开始时间 (HH:MM:SS 或秒)</span>
-                <input id="optStartTime" type="text" placeholder="例如 00:00:10 或 10" />
+                <span>输出格式</span>
+                <select id="optFormat"></select>
               </label>
-              <label class="field">
-                <span>结束时间 (HH:MM:SS 或秒)</span>
-                <input id="optEndTime" type="text" placeholder="例如 00:01:30 或 90" />
+
+              <label class="field video-only-field">
+                <span>视频编码器</span>
+                <select id="optVideoCodec"></select>
+              </label>
+
+              <label class="field video-only-field">
+                <span>码率控制模式</span>
+                <select id="optRateControl"></select>
+              </label>
+
+              <label class="field video-only-field">
+                <span>硬件加速方案</span>
+                <select id="optHwAccel">
+                  <option value="auto">自动选择 (优先可用硬件)</option>
+                  <option value="videotoolbox">macOS — Apple VideoToolbox</option>
+                  <option value="nvenc">Windows — NVIDIA NVENC</option>
+                  <option value="qsv">Windows — Intel QSV</option>
+                  <option value="amf">Windows — AMD AMF</option>
+                  <option value="cpu">CPU 软件编码 (通用)</option>
+                </select>
+              </label>
+
+              <label class="field video-gif-field">
+                <span>分辨率缩放</span>
+                <select id="optResolution"></select>
+              </label>
+
+              <label class="field video-gif-field">
+                <span>帧率 FPS (留空保持原帧率)</span>
+                <input id="optFps" type="number" min="1" max="120" step="1" placeholder="如 30 / 60" />
+              </label>
+
+              <label class="field video-only-field">
+                <span>编码速度预设</span>
+                <select id="optEncoderPreset">
+                  <option value="ultrafast">ultrafast (最快)</option>
+                  <option value="veryfast">veryfast</option>
+                  <option value="fast">fast</option>
+                  <option value="medium" selected>medium (均衡)</option>
+                  <option value="slow">slow (高压缩)</option>
+                  <option value="slower">slower (极高压缩)</option>
+                </select>
               </label>
             </div>
-          </div>
 
-          <div class="adv-group video-gif-field">
-            <h3>压制字幕 (Burn-in Subtitles)</h3>
-            <div class="form-grid">
-              <label class="field">
-                <span>外挂字幕文件 (.srt / .ass / .vtt)</span>
-                <div class="input-with-btn">
-                  <input id="optSubtitlePath" type="text" placeholder="留空则不压制外挂字幕" />
-                  <button id="btnPickSubtitle" class="btn btn-secondary btn-sm" type="button">浏览</button>
-                </div>
+            <!-- CRF Slider (visible when rate_control == crf) -->
+            <div id="crfControlBox" class="crf-row video-only-field">
+              <div class="crf-header">
+                <span>画质控制 (CRF / 质量等级) — 数值越小画质越高</span>
+                <strong id="crfValueLabel">22</strong>
+              </div>
+              <input id="optCrf" type="range" min="14" max="38" value="22" />
+              <div class="crf-scale">
+                <span>14 (极清/大体积)</span>
+                <span>22 (推荐均衡)</span>
+                <span>30 (高压缩)</span>
+                <span>38 (极小体积)</span>
+              </div>
+            </div>
+
+            <!-- Bitrate Control Box (visible when rate_control is abr_1pass / cbr_1pass / abr_2pass) -->
+            <div id="bitrateControlBox" class="crf-row video-only-field hidden">
+              <div class="crf-header">
+                <span id="bitrateModeTitle">目标视频码率设置</span>
+                <span id="twoPassNoticeBadge" class="pill amber hidden">2-pass 自动使用 CPU 软编</span>
+              </div>
+              <div class="form-grid" style="margin-bottom:6px;">
+                <label class="field">
+                  <span>目标视频码率 (如 4000k / 6M)</span>
+                  <input id="optVideoBitrate" type="text" placeholder="例如 4000k 或 6M" value="4000k" />
+                </label>
+                <label class="field" id="vbvBufsizeField">
+                  <span>VBV 缓冲区大小 (可选，如 8000k)</span>
+                  <input id="optVideoBufsize" type="text" placeholder="留空默认 2× 码率" />
+                </label>
+              </div>
+              <p id="bitrateModeHint" class="field-hint">提示：也可以在「进阶处理」中填写目标文件大小（MB），系统将自动反算精确视频码率。</p>
+            </div>
+
+            <div class="form-grid audio-row">
+              <label class="field video-only-field">
+                <span>音频编码（含无损格式）</span>
+                <select id="optAudioCodec"></select>
               </label>
-              <label class="field">
-                <span>或选择视频内嵌字幕轨</span>
-                <select id="optSubtitleStream">
-                  <option value="">不压制内嵌字幕</option>
+
+              <label class="field audio-bitrate-field">
+                <span>音频码率</span>
+                <select id="optAudioBitrate">
+                  <option value="96k">96 kbps</option>
+                  <option value="128k">128 kbps</option>
+                  <option value="160k">160 kbps</option>
+                  <option value="192k" selected>192 kbps (推荐)</option>
+                  <option value="256k">256 kbps</option>
+                  <option value="320k">320 kbps (高音质)</option>
                 </select>
               </label>
             </div>
           </div>
 
-          <div class="adv-group video-only-field">
-            <h3>压缩到目标文件大小 (Target File Size)</h3>
-            <div class="form-grid">
-              <label class="field">
-                <span>目标体积 (MB，留空则按 CRF 编码)</span>
-                <input id="optTargetSizeMb" type="number" min="0.5" step="0.5" placeholder="例如 25 (将自动计算视频码率)" />
-              </label>
-              <label class="field">
-                <span>手动指定视频码率 (可选)</span>
-                <input id="optVideoBitrate" type="text" placeholder="例如 4000k 或 6M" />
-              </label>
+          <!-- Tab 2: Advanced -->
+          <div id="tab-advanced" class="tab-content">
+            <div class="adv-group">
+              <h3>时间裁剪 (Time Trim)</h3>
+              <div class="form-grid">
+                <label class="field">
+                  <span>开始时间 (HH:MM:SS 或秒)</span>
+                  <input id="optStartTime" type="text" placeholder="例如 00:00:10 或 10" />
+                </label>
+                <label class="field">
+                  <span>结束时间 (HH:MM:SS 或秒)</span>
+                  <input id="optEndTime" type="text" placeholder="例如 00:01:30 或 90" />
+                </label>
+              </div>
             </div>
-            <p class="field-hint">提示：设置「目标体积」后会自动根据裁剪后时长与音频码率反算视频码率，优先级高于 CRF。</p>
-          </div>
-        </div>
 
-        <!-- Tab 3: Hardware Details -->
-        <div id="tab-hwinfo" class="tab-content">
-          <div class="hw-panel-header">
-            <span id="hwSystemSummary">正在加载系统信息...</span>
-            <button id="btnRefreshHw" class="btn btn-secondary btn-sm" type="button">重新检测硬件</button>
-          </div>
-          <div id="hwCardsGrid" class="hw-cards-grid"></div>
-        </div>
-
-        <!-- Output directory & Command Preview -->
-        <div class="output-bar">
-          <label class="field flex-1">
-            <span>输出目录</span>
-            <div class="input-with-btn">
-              <input id="optOutputDir" type="text" />
-              <button id="btnPickOutputDir" class="btn btn-secondary btn-sm" type="button">选择目录</button>
+            <div class="adv-group video-gif-field drop-zone" data-drop-zone="video-subtitle">
+              <h3>压制字幕 (Burn-in Subtitles · 支持直接拖入字幕文件)</h3>
+              <div class="form-grid">
+                <label class="field">
+                  <span>外挂字幕文件 (.srt / .ass / .vtt)</span>
+                  <div class="input-with-btn">
+                    <input id="optSubtitlePath" type="text" placeholder="拖入或浏览外挂字幕（留空不压制）" />
+                    <button id="btnPickSubtitle" class="btn btn-secondary btn-sm" type="button">浏览</button>
+                  </div>
+                </label>
+                <label class="field">
+                  <span>或选择视频内嵌字幕轨</span>
+                  <select id="optSubtitleStream">
+                    <option value="">不压制内嵌字幕</option>
+                  </select>
+                </label>
+              </div>
             </div>
-          </label>
-        </div>
 
-        <details class="cmd-preview">
-          <summary>查看生成的 FFmpeg 命令预览</summary>
-          <pre id="cmdPreviewText">添加视频文件后自动生成命令预览...</pre>
-        </details>
+            <div class="adv-group video-only-field">
+              <h3>压缩到目标文件大小 (Target File Size)</h3>
+              <div class="form-grid">
+                <label class="field">
+                  <span>目标体积 (MB，留空按码率/CRF 编码)</span>
+                  <input id="optTargetSizeMb" type="number" min="0.5" step="0.5" placeholder="例如 25 (自动反算视频码率)" />
+                </label>
+                <label class="field">
+                  <span>最大峰值码率 Maxrate (可选)</span>
+                  <input id="optVideoMaxrate" type="text" placeholder="例如 6000k（留空不限制）" />
+                </label>
+              </div>
+              <p class="field-hint">提示：搭配「2-pass ABR」模式与目标体积可获得最精准的文件体积控制与最佳画质分配。</p>
+            </div>
+          </div>
 
-        <div class="submit-row">
-          <button id="btnStartTranscode" class="btn btn-primary btn-lg" type="button">
-            开始转码（加入并行队列）
-          </button>
-        </div>
-      </section>
+          <!-- Tab 3: Hardware Details -->
+          <div id="tab-hwinfo" class="tab-content">
+            <div class="hw-panel-header">
+              <span id="hwSystemSummary">正在加载系统信息...</span>
+              <button id="btnRefreshHw" class="btn btn-secondary btn-sm" type="button">重新检测硬件</button>
+            </div>
+            <div id="hwCardsGrid" class="hw-cards-grid"></div>
+          </div>
+
+          <!-- Output directory & Command Preview -->
+          <div class="output-bar">
+            <label class="field flex-1">
+              <span>输出目录</span>
+              <div class="input-with-btn">
+                <input id="optOutputDir" type="text" />
+                <button id="btnPickOutputDir" class="btn btn-secondary btn-sm" type="button">选择目录</button>
+              </div>
+            </label>
+          </div>
+
+          <details class="cmd-preview">
+            <summary>查看生成的 FFmpeg 命令预览</summary>
+            <pre id="cmdPreviewText">添加视频文件后自动生成命令预览...</pre>
+          </details>
+
+          <div class="submit-row">
+            <button id="btnStartTranscode" class="btn btn-primary btn-lg" type="button">
+              开始转码（加入并行队列）
+            </button>
+          </div>
+        </section>
+      </div>
     </div>
 
-    <!-- Bottom: Task Queue -->
+    <!-- ============================================================ -->
+    <!-- MODE 2: STANDALONE AUDIO ENCODING                            -->
+    <!-- ============================================================ -->
+    <div id="view-audio" class="workspace-view">
+      <div class="workspace-grid">
+        <!-- Left: Audio Input Sources -->
+        <section class="card source-panel">
+          <div class="card-header">
+            <h2>1. 音频源（支持纯音频或从视频提取）</h2>
+            <div class="btn-group">
+              <button id="btnPickAudioFiles" class="btn btn-secondary btn-sm" type="button">选择文件</button>
+              <button id="btnPickAudioDir" class="btn btn-secondary btn-sm" type="button">扫描目录</button>
+            </div>
+          </div>
+
+          <div class="picker-zone drop-zone" data-drop-zone="audio-input">
+            <div class="drop-icon">🎵</div>
+            <p class="drop-title">直接拖入音频/视频文件或文件夹到此处，支持批量无损压制与格式转换</p>
+            <div class="picker-actions">
+              <button id="btnPickAudioMain" class="btn btn-primary btn-sm" type="button">选择音频/视频文件</button>
+              <button id="btnPickAudioDirMain" class="btn btn-secondary btn-sm" type="button">选择目录批量扫描</button>
+            </div>
+            <label class="recursive-opt">
+              <input id="chkAudioRecursive" type="checkbox" checked />
+              <span>扫描/拖入目录时递归包含子文件夹</span>
+            </label>
+          </div>
+
+          <div class="selected-header">
+            <span>待压制音频列表 (<strong id="audioSelectedCount">0</strong>)</span>
+            <button id="btnClearAudioSelected" class="link-btn danger" type="button">清空列表</button>
+          </div>
+          <ul id="audioFileList" class="file-list">
+            <li class="empty-hint">尚未添加音频文件（支持拖拽 MP3 / WAV / FLAC / M4A / 视频等）</li>
+          </ul>
+
+          <div id="audioInspector" class="inspector hidden">
+            <div class="inspector-title">音频媒体信息</div>
+            <div id="audioInspectorGrid" class="inspector-grid"></div>
+          </div>
+        </section>
+
+        <!-- Right: Audio Encode Configuration -->
+        <section class="card config-panel">
+          <div class="card-header">
+            <h2>2. 音频压制参数与预设</h2>
+            <span id="audioEncoderPill" class="pill blue">编码器: flac</span>
+          </div>
+
+          <div class="section-label">音频快捷预设</div>
+          <div id="audioPresetsGrid" class="presets-grid"></div>
+
+          <div class="form-grid">
+            <label class="field">
+              <span>输出音频格式</span>
+              <select id="audFormat"></select>
+            </label>
+
+            <label class="field" id="audBitrateField">
+              <span>目标音频码率</span>
+              <select id="audBitrate">
+                <option value="64k">64 kbps (低码语音)</option>
+                <option value="96k">96 kbps</option>
+                <option value="128k">128 kbps</option>
+                <option value="160k">160 kbps</option>
+                <option value="192k">192 kbps</option>
+                <option value="256k">256 kbps</option>
+                <option value="320k" selected>320 kbps (最高有损)</option>
+              </select>
+            </label>
+
+            <label class="field hidden" id="audMp3VbrField">
+              <span>MP3 码率模式 (CBR / VBR)</span>
+              <select id="audMp3Vbr">
+                <option value="">CBR 恒定码率 (按上方码率)</option>
+                <option value="0">VBR V0 (~245 kbps · 极高音质)</option>
+                <option value="2">VBR V2 (~190 kbps · 推荐均衡)</option>
+                <option value="4">VBR V4 (~165 kbps)</option>
+                <option value="6">VBR V6 (~115 kbps)</option>
+              </select>
+            </label>
+
+            <label class="field hidden" id="audFlacLevelField">
+              <span>FLAC 压缩等级 (0 最快 — 8 体积最小)</span>
+              <select id="audFlacLevel">
+                <option value="0">0 (最快)</option>
+                <option value="3">3 (较快)</option>
+                <option value="5" selected>5 (默认均衡)</option>
+                <option value="8">8 (最高压缩)</option>
+              </select>
+            </label>
+
+            <label class="field hidden" id="audWavDepthField">
+              <span>WAV 采样位深</span>
+              <select id="audWavDepth">
+                <option value="16" selected>16-bit PCM (CD 标准)</option>
+                <option value="24">24-bit PCM (母带级)</option>
+              </select>
+            </label>
+
+            <label class="field">
+              <span>采样率 (Sample Rate)</span>
+              <select id="audSampleRate"></select>
+            </label>
+
+            <label class="field">
+              <span>声道数 (Channels)</span>
+              <select id="audChannels"></select>
+            </label>
+
+            <label class="field">
+              <span>选择输入音轨</span>
+              <select id="audStreamIndex">
+                <option value="">默认第一条音轨 (#0)</option>
+              </select>
+            </label>
+
+            <label class="field">
+              <span>响度与音量处理</span>
+              <select id="audNormalize">
+                <option value="none">不调整（保持原响度）</option>
+                <option value="loudnorm">EBU R128 响度标准化 (-16 LUFS)</option>
+                <option value="gain">手动增益调节 (dB)</option>
+              </select>
+            </label>
+
+            <label class="field hidden" id="audGainField">
+              <span>增益值 (dB，如 +3 或 -3)</span>
+              <input id="audGainDb" type="number" step="0.5" min="-30" max="30" value="0" />
+            </label>
+          </div>
+
+          <div class="adv-group">
+            <h3>音频时间裁剪 (可选)</h3>
+            <div class="form-grid" style="margin-bottom:0;">
+              <label class="field">
+                <span>开始时间 (HH:MM:SS 或秒)</span>
+                <input id="audStartTime" type="text" placeholder="留空从头开始" />
+              </label>
+              <label class="field">
+                <span>结束时间 (HH:MM:SS 或秒)</span>
+                <input id="audEndTime" type="text" placeholder="留空至结尾" />
+              </label>
+            </div>
+          </div>
+
+          <div class="output-bar">
+            <label class="field flex-1">
+              <span>输出目录</span>
+              <div class="input-with-btn">
+                <input id="audOutputDir" type="text" />
+                <button id="btnPickAudOutputDir" class="btn btn-secondary btn-sm" type="button">选择目录</button>
+              </div>
+            </label>
+          </div>
+
+          <details class="cmd-preview">
+            <summary>查看生成的 FFmpeg 音频命令预览</summary>
+            <pre id="audCmdPreviewText">添加音频文件后自动生成命令预览...</pre>
+          </details>
+
+          <div class="submit-row">
+            <button id="btnStartAudioEncode" class="btn btn-primary btn-lg" type="button">
+              开始音频压制（加入并行队列）
+            </button>
+          </div>
+        </section>
+      </div>
+    </div>
+
+    <!-- ============================================================ -->
+    <!-- MODE 3: VIDEO MUXING (MP4 / MKV)                             -->
+    <!-- ============================================================ -->
+    <div id="view-mux" class="workspace-view" data-drop-zone="mux-auto">
+      <div class="workspace-grid">
+        <!-- Left: Tracks (Video + Audio + Subtitles) -->
+        <section class="card source-panel">
+          <div class="card-header">
+            <h2>1. 封装轨道素材（支持混合拖拽自动归类）</h2>
+            <button id="btnClearMuxAll" class="link-btn danger" type="button">清空全部轨道</button>
+          </div>
+
+          <!-- Video Track Slot -->
+          <div class="mux-section drop-zone" data-drop-zone="mux-video">
+            <div class="mux-section-header">
+              <strong>🎬 主视频轨道（必选）</strong>
+              <button id="btnPickMuxVideo" class="btn btn-secondary btn-sm" type="button">选择视频</button>
+            </div>
+            <div id="muxVideoSlot" class="mux-video-slot">
+              <span class="muted">拖入或选择主视频文件（封装默认零重编码极速流复制）</span>
+            </div>
+            <div class="mux-checkbox-row">
+              <label class="recursive-opt">
+                <input id="muxKeepVideoAudio" type="checkbox" checked />
+                <span>保留原视频内置音轨</span>
+              </label>
+              <label class="recursive-opt">
+                <input id="muxKeepVideoSubs" type="checkbox" />
+                <span>保留原视频内置字幕</span>
+              </label>
+            </div>
+          </div>
+
+          <!-- External Audio Tracks -->
+          <div class="mux-section drop-zone" data-drop-zone="mux-audio">
+            <div class="mux-section-header">
+              <strong>🎵 外挂音频轨道 (<span id="muxAudioCount">0</span>)</strong>
+              <button id="btnPickMuxAudio" class="btn btn-secondary btn-sm" type="button">+ 添加音频</button>
+            </div>
+            <div id="muxAudioList" class="track-list">
+              <div class="empty-hint">拖入或点击添加外挂音轨（支持多音轨、语言/标题与偏移）</div>
+            </div>
+          </div>
+
+          <!-- External Subtitle Tracks -->
+          <div class="mux-section drop-zone" data-drop-zone="mux-subtitle">
+            <div class="mux-section-header">
+              <strong>💬 外挂字幕轨道 (<span id="muxSubCount">0</span>)</strong>
+              <button id="btnPickMuxSubtitle" class="btn btn-secondary btn-sm" type="button">+ 添加字幕</button>
+            </div>
+            <div id="muxSubtitleList" class="track-list">
+              <div class="empty-hint">拖入或点击添加 .srt / .ass / .ssa / .vtt / .sup 字幕</div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Right: Mux Settings -->
+        <section class="card config-panel">
+          <div class="card-header">
+            <h2>2. 封装容器与输出设置</h2>
+            <span id="muxSummaryPill" class="pill green">流复制封装 · MKV</span>
+          </div>
+
+          <div class="section-label">选择目标封装格式</div>
+          <div id="muxFormatCards" class="mux-format-grid"></div>
+
+          <div class="form-grid" style="margin-top:12px;">
+            <label class="field">
+              <span>音频流封装模式</span>
+              <select id="muxAudioMode"></select>
+            </label>
+
+            <label class="field hidden" id="muxAudioBitrateField">
+              <span>音频重编码码率</span>
+              <select id="muxAudioBitrate">
+                <option value="128k">128 kbps</option>
+                <option value="160k">160 kbps</option>
+                <option value="192k" selected>192 kbps (推荐)</option>
+                <option value="256k">256 kbps</option>
+                <option value="320k">320 kbps</option>
+              </select>
+            </label>
+
+            <label class="field">
+              <span>自定义输出文件名 (可选，不含扩展名)</span>
+              <input id="muxOutputName" type="text" placeholder="留空自动使用 <视频名>_muxed" />
+            </label>
+          </div>
+
+          <div class="adv-group">
+            <label class="recursive-opt">
+              <input id="muxShortest" type="checkbox" />
+              <span>启用 -shortest（当音视频时长不一致时，以较短轨道为准自动截断）</span>
+            </label>
+            <p id="muxCompatHint" class="field-hint" style="margin-top:8px;">
+              MKV 支持原样封装 ASS 特效字幕、PGS 图形字幕以及 FLAC / PCM 等所有无损音轨。
+            </p>
+          </div>
+
+          <div class="output-bar">
+            <label class="field flex-1">
+              <span>输出目录</span>
+              <div class="input-with-btn">
+                <input id="muxOutputDir" type="text" />
+                <button id="btnPickMuxOutputDir" class="btn btn-secondary btn-sm" type="button">选择目录</button>
+              </div>
+            </label>
+          </div>
+
+          <details class="cmd-preview">
+            <summary>查看生成的 FFmpeg 封装命令预览</summary>
+            <pre id="muxCmdPreviewText">添加主视频与音轨/字幕后自动生成封装命令预览...</pre>
+          </details>
+
+          <div class="submit-row">
+            <button id="btnStartMux" class="btn btn-primary btn-lg" type="button">
+              开始封装（加入并行队列）
+            </button>
+          </div>
+        </section>
+      </div>
+    </div>
+
+    <!-- Bottom: Unified Task Queue -->
     <section class="card queue-panel">
       <div class="card-header">
         <div class="queue-title-group">
-          <h2>3. 转码任务队列</h2>
+          <h2>3. 统一任务队列</h2>
           <span id="queueStats" class="queue-stats">共 0 个任务</span>
         </div>
         <button id="btnClearFinished" class="btn btn-secondary btn-sm" type="button">清理已完成/失败任务</button>
       </div>
       <div id="taskQueueList" class="task-list">
-        <div class="empty-queue">暂无转码任务，请在上方添加视频并点击「开始转码」。</div>
+        <div class="empty-queue">暂无任务，请在上方添加素材并点击开始执行。</div>
       </div>
     </section>
   </main>

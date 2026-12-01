@@ -18,7 +18,26 @@ VIDEO_EXTENSIONS = {
     ".m4v", ".ts", ".mts", ".m2ts", ".3gp", ".mpg", ".mpeg", ".ogv",
 }
 
-SUBTITLE_EXTENSIONS = {".srt", ".ass", ".ssa", ".vtt"}
+AUDIO_EXTENSIONS = {
+    ".mp3", ".wav", ".flac", ".m4a", ".aac", ".ogg", ".opus",
+    ".wma", ".aiff", ".aif", ".alac", ".ape", ".wv", ".ac3",
+    ".dts", ".mka", ".amr",
+}
+
+TEXT_SUBTITLE_EXTENSIONS = {".srt", ".ass", ".ssa", ".vtt"}
+SUBTITLE_EXTENSIONS = TEXT_SUBTITLE_EXTENSIONS | {".sup"}
+
+
+def classify_media_file(path: str | Path) -> str:
+    """Classify a file path by extension into video, audio, subtitle, or other."""
+    ext = Path(path).suffix.lower()
+    if ext in VIDEO_EXTENSIONS:
+        return "video"
+    if ext in AUDIO_EXTENSIONS:
+        return "audio"
+    if ext in SUBTITLE_EXTENSIONS:
+        return "subtitle"
+    return "other"
 
 
 def get_subprocess_kwargs() -> dict[str, Any]:
@@ -149,6 +168,11 @@ def probe_media(file_path: str | Path) -> dict[str, Any]:
             duration = float(video_stream["duration"])
         except ValueError:
             duration = 0.0
+    if duration <= 0 and audio_streams and audio_streams[0].get("duration"):
+        try:
+            duration = float(audio_streams[0]["duration"])
+        except ValueError:
+            duration = 0.0
 
     size_bytes = int(fmt.get("size") or path.stat().st_size)
     bit_rate = int(fmt.get("bit_rate") or 0)
@@ -181,12 +205,20 @@ def probe_media(file_path: str | Path) -> dict[str, Any]:
 
     for idx, a in enumerate(audio_streams):
         tags = a.get("tags") or {}
+        bits_raw = a.get("bits_per_raw_sample") or a.get("bits_per_sample") or 0
+        try:
+            bit_depth = int(bits_raw)
+        except (TypeError, ValueError):
+            bit_depth = 0
         info["audio"].append({
             "index": idx,
             "stream_index": a.get("index"),
             "codec": a.get("codec_name", ""),
             "channels": int(a.get("channels") or 0),
+            "channel_layout": a.get("channel_layout", ""),
             "sample_rate": int(a.get("sample_rate") or 0),
+            "sample_fmt": a.get("sample_fmt", ""),
+            "bit_depth": bit_depth,
             "bit_rate": int(a.get("bit_rate") or 0),
             "language": tags.get("language", ""),
             "title": tags.get("title", ""),

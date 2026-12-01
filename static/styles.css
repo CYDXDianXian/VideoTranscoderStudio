@@ -843,3 +843,232 @@ select:focus {
 .hidden {
   display: none !important;
 }
+
+/* Mode Navigation Bar */
+.mode-nav {
+  background: rgba(18, 24, 38, 0.78);
+  border-bottom: 1px solid var(--border);
+  padding: 10px 24px;
+}
+
+.mode-nav-inner {
+  max-width: 1400px;
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+@media (max-width: 760px) {
+  .mode-nav-inner {
+    grid-template-columns: 1fr;
+  }
+}
+
+.mode-btn {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  color: var(--text);
+  cursor: pointer;
+  text-align: left;
+  transition: all 0.16s ease;
+}
+
+.mode-btn:hover {
+  border-color: var(--border-hover);
+  background: #202a40;
+}
+
+.mode-btn.active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  box-shadow: 0 0 0 1px rgba(59, 130, 246, 0.25);
+}
+
+.mode-btn .mode-icon {
+  font-size: 18px;
+  line-height: 1;
+}
+
+.mode-btn span {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.mode-btn small {
+  margin-left: auto;
+  font-size: 11px;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.workspace-view {
+  display: none;
+}
+
+.workspace-view.active {
+  display: block;
+}
+
+/* Drag-and-Drop Highlights */
+.drop-zone {
+  transition: border-color 0.16s ease, background-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.drop-zone.drag-over {
+  border-color: var(--accent) !important;
+  background: rgba(59, 130, 246, 0.16) !important;
+  box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.35), inset 0 0 24px rgba(59, 130, 246, 0.1);
+}
+
+/* Extra Pill Colors */
+.pill.amber {
+  background: rgba(245, 158, 11, 0.16);
+  color: #fcd34d;
+  border-color: rgba(245, 158, 11, 0.4);
+}
+
+.pill.purple {
+  background: rgba(139, 92, 246, 0.16);
+  color: #c4b5fd;
+  border-color: rgba(139, 92, 246, 0.4);
+}
+
+/* Mux Workspace */
+.mux-section {
+  padding: 12px;
+  border-radius: var(--radius-sm);
+  border: 1.5px dashed var(--border);
+  background: rgba(26, 34, 52, 0.45);
+  margin-bottom: 12px;
+}
+
+.mux-section-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+  font-size: 13px;
+}
+
+.mux-video-slot {
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  font-size: 13px;
+}
+
+.mux-checkbox-row {
+  display: flex;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-top: 8px;
+}
+
+.track-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 220px;
+  overflow-y: auto;
+}
+
+.track-row {
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.track-row-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.track-row-name {
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.track-row-controls {
+  display: grid;
+  grid-template-columns: 110px 1fr 86px auto;
+  gap: 6px;
+  align-items: center;
+}
+
+.track-row-controls.sub-controls {
+  grid-template-columns: 110px 1fr auto;
+}
+
+.track-row-controls input,
+.track-row-controls select {
+  padding: 5px 7px;
+  font-size: 12px;
+}
+
+.track-default-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  color: var(--text-muted);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.mux-format-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.mux-format-card {
+  text-align: left;
+  padding: 12px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-elevated);
+  border: 1.5px solid var(--border);
+  color: var(--text);
+  cursor: pointer;
+  transition: all 0.15s;
+}
+
+.mux-format-card:hover {
+  border-color: var(--border-hover);
+}
+
+.mux-format-card.active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.mux-format-card strong {
+  display: block;
+  font-size: 14px;
+  margin-bottom: 4px;
+}
+
+.mux-format-card span {
+  display: block;
+  font-size: 11px;
+  color: var(--text-muted);
+  line-height: 1.4;
+}
