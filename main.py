@@ -604,7 +604,13 @@ def main() -> None:
     api._attach_window(window)
     window.events.closed += api._shutdown
 
-    webview.start(func=api._setup_dom_drag_drop, debug=not is_frozen())
+    app_icon: str | None = None
+    if platform.system() == "Windows":
+        ico_path = get_resource_path(Path("assets") / "app_icon.ico")
+        if ico_path.is_file():
+            app_icon = str(ico_path)
+
+    webview.start(func=api._setup_dom_drag_drop, debug=not is_frozen(), icon=app_icon)
 
 
 if __name__ == "__main__":
